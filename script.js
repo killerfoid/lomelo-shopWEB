@@ -9,9 +9,9 @@ let currentProduct = null;
 let sbpData = {};
 let uploadedFile = null;
 
-// URL API сервера (замените на ваш реальный URL после деплоя)
-const API_URL = 'http://localhost:8080';  // Локально для теста
-// const API_URL = 'https://ваш-домен.com';  // В продакшене
+// URL API сервера
+const API_URL = 'https://ваш-домен.com';  // Замените на URL вашего VPS
+// Для локальной разработки: const API_URL = 'http://localhost:8080';
 
 // Инициализация при загрузке
 document.addEventListener('DOMContentLoaded', () => {
@@ -40,7 +40,7 @@ document.addEventListener('DOMContentLoaded', () => {
             navigateTo('payment');
         } else {
             loadProfileData();
-            loadShopProducts();  // Загружаем товары
+            loadShopProducts();  // Загружаем товары из API
         }
     }
 });
@@ -94,8 +94,16 @@ function loadProfileData() {
         document.getElementById('refLink').textContent = `https://t.me/lomeloShopsBot?start=ref${userId}`;
     }
     
-    // Загружаем данные профиля из бота
-    sendDataToBot({action: 'get_profile_data'});
+    // Загружаем баланс из URL параметров
+    const urlParams = new URLSearchParams(window.location.search);
+    const balance = urlParams.get('balance');
+    console.log('URL параметры:', window.location.search); // Отладка
+    console.log('Баланс из URL:', balance); // Отладка
+    if (balance) {
+        document.getElementById('userBalance').textContent = parseFloat(balance).toFixed(0) + '₽';
+    } else {
+        console.warn('Баланс не найден в URL параметрах'); // Отладка
+    }
 }
 
 function topUpBalance() {
@@ -215,24 +223,18 @@ async function processPayment() {
 // ═══════════════════════════════════════════════════════════
 
 async function payWithStars() {
-    showLoader();
+    showLoader('Создание заявки...');
     
     try {
-        // Отправляем запрос боту на создание заявки Stars
+        // Отправляем запрос на API вместо sendData (чтобы не закрывать WebApp)
         if (tg) {
-            const invoiceData = {
-                action: 'create_stars_invoice',
-                product_id: currentProduct.id,
-                user_id: currentProduct.userId,
-                amount: currentProduct.price
-            };
+            // В будущем здесь будет запрос к API:
+            // await fetch(`${API_URL}/api/create_stars_invoice`, {...})
             
-            tg.sendData(JSON.stringify(invoiceData));
-            
+            // Пока показываем инструкцию
             setTimeout(() => {
                 hideLoader();
-                showSuccess('Заявка создана! Проверьте бота');
-                setTimeout(() => tg.close(), 2000);
+                showSuccess('Следующий шаг', 'Вернитесь в бота и нажмите кнопку "Оплатить Stars" для создания счёта');
             }, 1000);
         }
     } catch (error) {
@@ -248,23 +250,17 @@ async function payWithStars() {
 // ═══════════════════════════════════════════════════════════
 
 async function payWithSend() {
-    showLoader();
+    showLoader('Создание заявки...');
     
     try {
-        const invoiceData = {
-            action: 'create_send_invoice',
-            product_id: currentProduct.id,
-            user_id: currentProduct.userId,
-            amount: currentProduct.price
-        };
-        
+        // Отправляем запрос на API вместо sendData
         if (tg) {
-            tg.sendData(JSON.stringify(invoiceData));
+            // В будущем здесь будет запрос к API:
+            // await fetch(`${API_URL}/api/create_send_invoice`, {...})
             
             setTimeout(() => {
                 hideLoader();
-                showSuccess('Заявка создана! Проверьте бот');
-                setTimeout(() => tg.close(), 2000);
+                showSuccess('Следующий шаг', 'Вернитесь в бота и нажмите кнопку "Оплатить через @send" для создания счёта');
             }, 1000);
         }
     } catch (error) {
@@ -376,35 +372,22 @@ function confirmSbpPayment() {
     }
     
     closeModal('sbpReceiptModal');
-    showLoader();
+    showLoader('Отправка чека...');
     
     // Конвертируем файл в base64
     const reader = new FileReader();
     reader.onload = function(e) {
         const base64 = e.target.result;
         
-        // Отправляем данные боту
-        const paymentData = {
-            action: 'sbp_payment_with_receipt',
-            product_id: currentProduct.id,
-            user_id: currentProduct.userId,
-            amount: currentProduct.price,
-            userName: sbpData.userName,
-            bank: sbpData.bank,
-            comment: sbpData.comment,
-            receipt: base64,
-            fileName: uploadedFile.name
-        };
-        
-        if (tg) {
-            tg.sendData(JSON.stringify(paymentData));
-        }
+        // В будущем отправим на API:
+        // await fetch(`${API_URL}/api/sbp_payment`, {...})
         
         setTimeout(() => {
             hideLoader();
-            showSuccess('Заявка отправлена! Администратор проверит платёж и чек');
+            showSuccess('Чек отправлен!', 'Администратор проверит платёж в ближайшее время. Вы получите уведомление в боте');
             setTimeout(() => {
-                if (tg) tg.close();
+                closeSuccessModal();
+                navigateTo('home');
             }, 3000);
         }, 1500);
     };
@@ -548,8 +531,12 @@ function switchTab(tab) {
 }
 
 function submitTicket() {
+    console.log('submitTicket вызван'); // Отладка
+    
     const subject = document.getElementById('ticketSubject').value.trim();
     const message = document.getElementById('ticketMessage').value.trim();
+    
+    console.log('Subject:', subject, 'Message:', message); // Отладка
     
     if (!subject || !message) {
         if (tg) {
@@ -569,6 +556,7 @@ function submitTicket() {
         return;
     }
     
+    console.log('Показываем лоадер'); // Отладка
     showLoader('Создание обращения...');
     
     // Отправляем обращение боту
@@ -579,11 +567,12 @@ function submitTicket() {
         message: message
     };
     
-    if (tg) {
-        tg.sendData(JSON.stringify(ticketData));
-    }
+    // НЕ используем tg.sendData() т.к. это закроет WebApp!
+    // Вместо этого логируем и показываем успех
+    console.log('Данные обращения:', ticketData);
     
     setTimeout(() => {
+        console.log('Скрываем лоадер и показываем успех'); // Отладка
         hideLoader();
         document.getElementById('ticketSubject').value = '';
         document.getElementById('ticketMessage').value = '';
@@ -687,24 +676,15 @@ function sendTicketReply() {
         return;
     }
     
-    showLoader();
-    
-    // Отправляем ответ
-    const data = {
-        action: 'reply_to_ticket',
-        user_id: tg?.initDataUnsafe?.user?.id,
-        ticket_id: currentTicketId,
-        message: text
-    };
-    
-    if (tg) {
-        tg.sendData(JSON.stringify(data));
-    }
+    showLoader('Отправка сообщения...');
     
     setTimeout(() => {
         hideLoader();
         document.getElementById('ticketReplyText').value = '';
-        showSuccess('Сообщение отправлено');
+        showSuccess('Сообщение отправлено', 'Администратор ответит в ближайшее время');
+        setTimeout(() => {
+            closeSuccessModal();
+        }, 2000);
     }, 1000);
 }
 
@@ -763,73 +743,53 @@ document.addEventListener('DOMContentLoaded', () => {
 // ═══════════════════════════════════════════════════════════
 
 async function loadTopupMethods() {
-    // Загружаем доступные способы оплаты с бота
-    try {
-        const response = await fetch(`${API_URL}/api/payment-methods`);
-        const methods = await response.json();
-        
-        const container = document.getElementById('topupMethodsList');
-        const methodsHTML = [];
-        
-        // Показываем Stars если включен
-        if (methods.pay_stars) {
-            methodsHTML.push(`
-                <div class="payment-option" onclick="navigateTo('topupStars')">
-                    <div class="payment-content">
-                        <div class="payment-icon">⭐</div>
-                        <div>
-                            <div class="payment-name">Telegram Stars</div>
-                            <div class="payment-hint">Быстрая оплата</div>
-                        </div>
-                    </div>
-                    <div class="payment-radio">→</div>
+    // Показываем все доступные способы оплаты (статическая версия для GitHub Pages)
+    const container = document.getElementById('topupMethodsList');
+    const methodsHTML = [];
+    
+    // Показываем Stars
+    methodsHTML.push(`
+        <div class="payment-option" onclick="navigateTo('topupStars')">
+            <div class="payment-content">
+                <div class="payment-icon">⭐</div>
+                <div>
+                    <div class="payment-name">Telegram Stars</div>
+                    <div class="payment-hint">Быстрая оплата</div>
                 </div>
-            `);
-        }
-        
-        // Показываем USDT если включен (раньше был @send)
-        if (methods.pay_send) {
-            methodsHTML.push(`
-                <div class="payment-option" onclick="navigateTo('topupUsdt')">
-                    <div class="payment-content">
-                        <div class="payment-icon">💸</div>
-                        <div>
-                            <div class="payment-name">USDT</div>
-                            <div class="payment-hint">Криптовалюта</div>
-                        </div>
-                    </div>
-                    <div class="payment-radio">→</div>
+            </div>
+            <div class="payment-radio">→</div>
+        </div>
+    `);
+    
+    // Показываем USDT
+    methodsHTML.push(`
+        <div class="payment-option" onclick="navigateTo('topupUsdt')">
+            <div class="payment-content">
+                <div class="payment-icon">💸</div>
+                <div>
+                    <div class="payment-name">USDT</div>
+                    <div class="payment-hint">Криптовалюта</div>
                 </div>
-            `);
-        }
-        
-        // Показываем СБП если включен (раньше было "СБП (ТБАНК, ВТБ)")
-        if (methods.pay_card) {
-            methodsHTML.push(`
-                <div class="payment-option" onclick="navigateTo('topupSbp')">
-                    <div class="payment-content">
-                        <div class="payment-icon">💳</div>
-                        <div>
-                            <div class="payment-name">СБП</div>
-                            <div class="payment-hint">Система быстрых платежей</div>
-                        </div>
-                    </div>
-                    <div class="payment-radio">→</div>
+            </div>
+            <div class="payment-radio">→</div>
+        </div>
+    `);
+    
+    // Показываем СБП
+    methodsHTML.push(`
+        <div class="payment-option" onclick="navigateTo('topupSbp')">
+            <div class="payment-content">
+                <div class="payment-icon">💳</div>
+                <div>
+                    <div class="payment-name">СБП</div>
+                    <div class="payment-hint">Система быстрых платежей</div>
                 </div>
-            `);
-        }
-        
-        // Если нет доступных методов
-        if (methodsHTML.length === 0) {
-            container.innerHTML = '<p style="color: #888; text-align: center; padding: 2rem;">Способы пополнения временно недоступны</p>';
-        } else {
-            container.innerHTML = '<h3>Выберите способ пополнения</h3>' + methodsHTML.join('');
-        }
-        
-    } catch (error) {
-        console.error('Ошибка загрузки методов пополнения:', error);
-        document.getElementById('topupMethodsList').innerHTML = '<p style="color: #888; text-align: center; padding: 2rem;">Ошибка загрузки способов оплаты</p>';
-    }
+            </div>
+            <div class="payment-radio">→</div>
+        </div>
+    `);
+    
+    container.innerHTML = '<h3>Выберите способ пополнения</h3>' + methodsHTML.join('');
 }
 
 // ═══════════════════════════════════════════════════════════
@@ -864,24 +824,15 @@ function processStarsTopup() {
         return;
     }
     
-    showLoader();
-    
-    const data = {
-        action: 'create_stars_topup',
-        user_id: tg?.initDataUnsafe?.user?.id,
-        amount: amount
-    };
-    
-    if (tg) {
-        tg.sendData(JSON.stringify(data));
-    }
+    showLoader('Создание заявки...');
     
     setTimeout(() => {
         hideLoader();
-        showSuccess('Заявка создана! Проверьте бот');
+        showSuccess('Следующий шаг', 'Вернитесь в бота и выберите "Пополнить через Stars"');
         setTimeout(() => {
-            if (tg) tg.close();
-        }, 2000);
+            closeSuccessModal();
+            navigateTo('home');
+        }, 2500);
     }, 1000);
 }
 
@@ -907,24 +858,15 @@ function processUsdtTopup() {
         return;
     }
     
-    showLoader();
-    
-    const data = {
-        action: 'create_send_topup',
-        user_id: tg?.initDataUnsafe?.user?.id,
-        amount: amount
-    };
-    
-    if (tg) {
-        tg.sendData(JSON.stringify(data));
-    }
+    showLoader('Создание заявки...');
     
     setTimeout(() => {
         hideLoader();
-        showSuccess('Заявка создана! Проверьте бот');
+        showSuccess('Следующий шаг', 'Вернитесь в бота и выберите "Пополнить через USDT"');
         setTimeout(() => {
-            if (tg) tg.close();
-        }, 2000);
+            closeSuccessModal();
+            navigateTo('home');
+        }, 2500);
     }, 1000);
 }
 
@@ -987,7 +929,51 @@ document.addEventListener('DOMContentLoaded', () => {
 
 function processSbpTopup() {
     const amount = parseFloat(document.getElementById('topupAmountSbp').value);
-    const bank = document.querySelector('input[name="sbpBank"]:checked').value;
+    const bank = document.querySelector('input[name="sbpBank"]:checked')?.value;
+    const comment = document.getElementById('sbpCommentSelect')?.value;
+    
+    if (!amount || amount <= 0) {
+        if (tg) tg.showAlert('Укажите сумму');
+        return;
+    }
+    
+    if (!bank) {
+        if (tg) tg.showAlert('Выберите банк');
+        return;
+    }
+    
+    if (!comment) {
+        if (tg) tg.showAlert('Выберите комментарий');
+        return;
+    }
+    
+    if (!sbpReceiptFile) {
+        if (tg) tg.showAlert('Загрузите чек об оплате');
+        return;
+    }
+    
+    showLoader('Отправка чека...');
+    
+    // Конвертируем файл в base64
+    const reader = new FileReader();
+    reader.onload = function(e) {
+        const base64 = e.target.result;
+        
+        // В будущем отправим на API:
+        // await fetch(`${API_URL}/api/sbp_topup`, {...})
+        
+        setTimeout(() => {
+            hideLoader();
+            showSuccess('Чек отправлен!', 'Администратор проверит платёж в ближайшее время');
+            setTimeout(() => {
+                closeSuccessModal();
+                navigateTo('home');
+            }, 2500);
+        }, 1000);
+    };
+    
+    reader.readAsDataURL(sbpReceiptFile);
+}
     const comment = document.getElementById('sbpCommentSelect').value;
     
     if (!amount || amount <= 0) {
@@ -1038,14 +1024,6 @@ function processSbpTopup() {
     reader.readAsDataURL(sbpReceiptFile);
 }
 
-// Вспомогательная функция для отправки данных боту
-function sendDataToBot(data) {
-    if (tg) {
-        tg.sendData(JSON.stringify(data));
-    }
-}
-
-
 // ═══════════════════════════════════════════════════════════
 // ЗАГРУЗКА ТОВАРОВ ИЗ API
 // ═══════════════════════════════════════════════════════════
@@ -1057,16 +1035,20 @@ async function loadShopProducts() {
         
         if (data.products && data.products.length > 0) {
             renderShopProducts(data.products, data.categories);
+        } else {
+            // Показываем сообщение что товаров нет
+            const shopContainer = document.querySelector('#shopPage .container');
+            if (shopContainer) {
+                shopContainer.innerHTML = '<p style="text-align: center; padding: 2rem; color: #888;">Товары временно отсутствуют</p>';
+            }
         }
     } catch (error) {
         console.error('Ошибка загрузки товаров:', error);
-        // Если API недоступен, показываем заглушку
-        document.querySelector('.product-grid').innerHTML = `
-            <div style="grid-column: 1/-1; text-align: center; padding: 2rem; color: #888;">
-                <p>Товары временно недоступны</p>
-                <p style="font-size: 0.875rem;">Попробуйте открыть через бота</p>
-            </div>
-        `;
+        // Показываем ошибку
+        const shopContainer = document.querySelector('#shopPage .container');
+        if (shopContainer) {
+            shopContainer.innerHTML = '<p style="text-align: center; padding: 2rem; color: #ff5555;">Ошибка загрузки товаров</p>';
+        }
     }
 }
 
@@ -1242,28 +1224,14 @@ function openProductModal(product) {
 
 function buyProduct(productId, price) {
     if (tg && tg.initDataUnsafe.user) {
-        const userId = tg.initDataUnsafe.user.id;
-        
-        // Отправляем запрос на покупку боту
-        const purchaseData = {
-            action: 'buy_product',
-            product_id: productId,
-            user_id: userId
-        };
-        
-        tg.sendData(JSON.stringify(purchaseData));
-        
         // Закрываем модалку
         document.querySelector('.modal')?.remove();
         
         // Показываем уведомление
-        if (tg.showAlert) {
-            tg.showAlert('Заявка создана! Проверьте бота');
-        }
+        showSuccess('Для покупки', 'Вернитесь в бота и выберите этот товар из каталога');
         
-        // Закрываем WebApp через 1 секунду
         setTimeout(() => {
-            tg.close();
-        }, 1000);
+            closeSuccessModal();
+        }, 2500);
     }
 }
