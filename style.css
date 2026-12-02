@@ -1205,3 +1205,67 @@ body {
 .amount-chip:active {
     transform: scale(0.95);
 }
+
+
+/* ═══════════════════════════════════════════════════════════
+   БАНКОВСКИЕ КАРТОЧКИ
+   ═══════════════════════════════════════════════════════════ */
+
+.bank-select {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 1rem;
+    margin-top: 0.5rem;
+}
+
+.bank-option {
+    cursor: pointer;
+}
+
+.bank-option input[type="radio"] {
+    display: none;
+}
+
+.bank-card {
+    background: rgba(255, 255, 255, 0.03);
+    border: 2px solid rgba(255, 255, 255, 0.1);
+    border-radius: 12px;
+    padding: 1.5rem 1rem;
+    text-align: center;
+    transition: all 0.3s ease;
+}
+
+.bank-option input[type="radio"]:checked + .bank-card {
+    border-color: var(--primary-color);
+    background: rgba(76, 175, 80, 0.1);
+}
+
+.bank-card:hover {
+    border-color: rgba(76, 175, 80, 0.5);
+    transform: translateY(-2px);
+}
+
+.bank-icon {
+    font-size: 2rem;
+    margin-bottom: 0.5rem;
+}
+
+.bank-name {
+    font-weight: 600;
+    font-size: 1rem;
+}
+
+/* Информационный блок */
+.info-box {
+    border-radius: 12px;
+    margin-bottom: 1rem;
+}
+
+.info-box p {
+    line-height: 1.6;
+}
+
+/* Превью чека */
+#receiptPreview img {
+    border: 1px solid rgba(255, 255, 255, 0.1);
+}

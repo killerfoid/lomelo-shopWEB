@@ -9,6 +9,10 @@ let currentProduct = null;
 let sbpData = {};
 let uploadedFile = null;
 
+// URL API сервера (замените на ваш реальный URL после деплоя)
+const API_URL = 'http://localhost:8080';  // Локально для теста
+// const API_URL = 'https://ваш-домен.com';  // В продакшене
+
 // Инициализация при загрузке
 document.addEventListener('DOMContentLoaded', () => {
     if (tg) {
@@ -36,6 +40,7 @@ document.addEventListener('DOMContentLoaded', () => {
             navigateTo('payment');
         } else {
             loadProfileData();
+            loadShopProducts();  // Загружаем товары
         }
     }
 });
@@ -51,6 +56,11 @@ function navigateTo(page) {
     // Показываем нужную
     document.getElementById(page + 'Page').classList.add('active');
     currentPage = page;
+    
+    // Загружаем методы если открываем страницу пополнения
+    if (page === 'topup') {
+        loadTopupMethods();
+    }
     
     // Прокручиваем вверх
     window.scrollTo(0, 0);
@@ -140,6 +150,11 @@ function openExternal(url) {
     }
 }
 
+// Алиас для открытия Telegram ссылок
+function openTelegramLink(url) {
+    openExternal(url);
+}
+
 // ═══════════════════════════════════════════════════════════
 // ОПЛАТА
 // ═══════════════════════════════════════════════════════════
@@ -151,10 +166,12 @@ function loadPaymentPage() {
     document.getElementById('payProductDesc').textContent = currentProduct.desc;
     document.getElementById('payTotalPrice').textContent = currentProduct.price + '₽';
     
-    // Скрываем недоступные методы оплаты
+    // Скрываем недоступные методы оплаты на основе доступных методов
     document.querySelectorAll('.payment-option').forEach(option => {
         const method = option.dataset.method;
-        if (!currentProduct.methods.includes(method)) {
+        if (currentProduct.methods && currentProduct.methods.includes(method)) {
+            option.style.display = 'flex';
+        } else {
             option.style.display = 'none';
         }
     });
@@ -201,7 +218,7 @@ async function payWithStars() {
     showLoader();
     
     try {
-        // Отправляем запрос боту на создание инвойса Stars
+        // Отправляем запрос боту на создание заявки Stars
         if (tg) {
             const invoiceData = {
                 action: 'create_stars_invoice',
@@ -214,14 +231,14 @@ async function payWithStars() {
             
             setTimeout(() => {
                 hideLoader();
-                showSuccess('Инвойс создан! Оплатите в боте');
+                showSuccess('Заявка создана! Проверьте бота');
                 setTimeout(() => tg.close(), 2000);
             }, 1000);
         }
     } catch (error) {
         hideLoader();
         if (tg) {
-            tg.showAlert('Ошибка создания инвойса: ' + error.message);
+            tg.showAlert('Ошибка создания заявки: ' + error.message);
         }
     }
 }
@@ -246,7 +263,7 @@ async function payWithSend() {
             
             setTimeout(() => {
                 hideLoader();
-                showSuccess('Инвойс создан! Проверьте бот');
+                showSuccess('Заявка создана! Проверьте бот');
                 setTimeout(() => tg.close(), 2000);
             }, 1000);
         }
@@ -729,8 +746,96 @@ document.addEventListener('DOMContentLoaded', () => {
     }
 });
 
-function processTopup() {
-    const amount = parseFloat(document.getElementById('topupAmount').value);
+// ═══════════════════════════════════════════════════════════
+// ПОПОЛНЕНИЕ БАЛАНСА - ЗАГРУЗКА ДОСТУПНЫХ МЕТОДОВ
+// ═══════════════════════════════════════════════════════════
+
+async function loadTopupMethods() {
+    // Загружаем доступные способы оплаты с бота
+    try {
+        const response = await fetch(`${API_URL}/api/payment-methods`);
+        const methods = await response.json();
+        
+        const container = document.getElementById('topupMethodsList');
+        const methodsHTML = [];
+        
+        // Показываем Stars если включен
+        if (methods.pay_stars) {
+            methodsHTML.push(`
+                <div class="payment-option" onclick="navigateTo('topupStars')">
+                    <div class="payment-content">
+                        <div class="payment-icon">⭐</div>
+                        <div>
+                            <div class="payment-name">Telegram Stars</div>
+                            <div class="payment-hint">Быстрая оплата</div>
+                        </div>
+                    </div>
+                    <div class="payment-radio">→</div>
+                </div>
+            `);
+        }
+        
+        // Показываем USDT если включен (раньше был @send)
+        if (methods.pay_send) {
+            methodsHTML.push(`
+                <div class="payment-option" onclick="navigateTo('topupUsdt')">
+                    <div class="payment-content">
+                        <div class="payment-icon">💸</div>
+                        <div>
+                            <div class="payment-name">USDT</div>
+                            <div class="payment-hint">Криптовалюта</div>
+                        </div>
+                    </div>
+                    <div class="payment-radio">→</div>
+                </div>
+            `);
+        }
+        
+        // Показываем СБП если включен (раньше было "СБП (ТБАНК, ВТБ)")
+        if (methods.pay_card) {
+            methodsHTML.push(`
+                <div class="payment-option" onclick="navigateTo('topupSbp')">
+                    <div class="payment-content">
+                        <div class="payment-icon">💳</div>
+                        <div>
+                            <div class="payment-name">СБП</div>
+                            <div class="payment-hint">Система быстрых платежей</div>
+                        </div>
+                    </div>
+                    <div class="payment-radio">→</div>
+                </div>
+            `);
+        }
+        
+        // Если нет доступных методов
+        if (methodsHTML.length === 0) {
+            container.innerHTML = '<p style="color: #888; text-align: center; padding: 2rem;">Способы пополнения временно недоступны</p>';
+        } else {
+            container.innerHTML = '<h3>Выберите способ пополнения</h3>' + methodsHTML.join('');
+        }
+        
+    } catch (error) {
+        console.error('Ошибка загрузки методов пополнения:', error);
+        document.getElementById('topupMethodsList').innerHTML = '<p style="color: #888; text-align: center; padding: 2rem;">Ошибка загрузки способов оплаты</p>';
+    }
+}
+
+// ═══════════════════════════════════════════════════════════
+// УСТАНОВКА СУММЫ ПОПОЛНЕНИЯ
+// ═══════════════════════════════════════════════════════════
+
+function setTopupAmount(method, amount) {
+    const inputId = method === 'stars' ? 'topupAmountStars' : 
+                    method === 'usdt' ? 'topupAmountUsdt' : 'topupAmountSbp';
+    document.getElementById(inputId).value = amount;
+}
+
+// ═══════════════════════════════════════════════════════════
+// ПОПОЛНЕНИЕ ЧЕРЕЗ STARS
+// ═══════════════════════════════════════════════════════════
+
+function processStarsTopup() {
+    const amount = parseFloat(document.getElementById('topupAmountStars').value);
     
     if (!amount || amount <= 0) {
         if (tg) tg.showAlert('Укажите сумму');
@@ -747,30 +852,10 @@ function processTopup() {
         return;
     }
     
-    if (!selectedTopupMethod) {
-        if (tg) tg.showAlert('Выберите способ оплаты');
-        return;
-    }
-    
-    // Временно сохраняем данные для СБП
-    if (selectedTopupMethod === 'card') {
-        currentProduct = {
-            id: 0,
-            name: 'Пополнение баланса',
-            desc: 'Пополнение баланса магазина',
-            price: amount,
-            userId: tg?.initDataUnsafe?.user?.id,
-            methods: ['card']
-        };
-        showSbpModal();
-        return;
-    }
-    
     showLoader();
     
-    // Отправляем запрос на создание инвойса
     const data = {
-        action: selectedTopupMethod === 'stars' ? 'create_stars_topup' : 'create_send_topup',
+        action: 'create_stars_topup',
         user_id: tg?.initDataUnsafe?.user?.id,
         amount: amount
     };
@@ -781,16 +866,392 @@ function processTopup() {
     
     setTimeout(() => {
         hideLoader();
-        showSuccess('Инвойс создан! Проверьте бот');
+        showSuccess('Заявка создана! Проверьте бот');
         setTimeout(() => {
             if (tg) tg.close();
         }, 2000);
     }, 1000);
 }
 
+// ═══════════════════════════════════════════════════════════
+// ПОПОЛНЕНИЕ ЧЕРЕЗ USDT
+// ═══════════════════════════════════════════════════════════
+
+function processUsdtTopup() {
+    const amount = parseFloat(document.getElementById('topupAmountUsdt').value);
+    
+    if (!amount || amount <= 0) {
+        if (tg) tg.showAlert('Укажите сумму');
+        return;
+    }
+    
+    if (amount < 1) {
+        if (tg) tg.showAlert('Минимальная сумма 1₽');
+        return;
+    }
+    
+    if (amount > 100000) {
+        if (tg) tg.showAlert('Максимальная сумма 100,000₽');
+        return;
+    }
+    
+    showLoader();
+    
+    const data = {
+        action: 'create_send_topup',
+        user_id: tg?.initDataUnsafe?.user?.id,
+        amount: amount
+    };
+    
+    if (tg) {
+        tg.sendData(JSON.stringify(data));
+    }
+    
+    setTimeout(() => {
+        hideLoader();
+        showSuccess('Заявка создана! Проверьте бот');
+        setTimeout(() => {
+            if (tg) tg.close();
+        }, 2000);
+    }, 1000);
+}
+
+// ═══════════════════════════════════════════════════════════
+// ПОПОЛНЕНИЕ ЧЕРЕЗ СБП
+// ═══════════════════════════════════════════════════════════
+
+let sbpReceiptFile = null;
+
+function handleReceiptUpload(event) {
+    const file = event.target.files[0];
+    if (!file) return;
+    
+    sbpReceiptFile = file;
+    
+    // Показываем превью
+    const preview = document.getElementById('receiptPreview');
+    const img = document.getElementById('receiptImg');
+    const fileName = document.getElementById('receiptFileName');
+    
+    if (file.type.startsWith('image/')) {
+        const reader = new FileReader();
+        reader.onload = (e) => {
+            img.src = e.target.result;
+            img.style.display = 'block';
+        };
+        reader.readAsDataURL(file);
+    } else {
+        img.style.display = 'none';
+    }
+    
+    fileName.textContent = '✓ ' + file.name;
+    preview.style.display = 'block';
+    
+    // Активируем кнопку
+    updateSbpButton();
+}
+
+function updateSbpButton() {
+    const amount = parseFloat(document.getElementById('topupAmountSbp').value);
+    const comment = document.getElementById('sbpCommentSelect').value;
+    const btn = document.getElementById('sbpSubmitBtn');
+    
+    btn.disabled = !(amount > 0 && comment && sbpReceiptFile);
+}
+
+// Слушатели изменений
+document.addEventListener('DOMContentLoaded', () => {
+    const amountInput = document.getElementById('topupAmountSbp');
+    const commentSelect = document.getElementById('sbpCommentSelect');
+    
+    if (amountInput) {
+        amountInput.addEventListener('input', updateSbpButton);
+    }
+    
+    if (commentSelect) {
+        commentSelect.addEventListener('change', updateSbpButton);
+    }
+});
+
+function processSbpTopup() {
+    const amount = parseFloat(document.getElementById('topupAmountSbp').value);
+    const bank = document.querySelector('input[name="sbpBank"]:checked').value;
+    const comment = document.getElementById('sbpCommentSelect').value;
+    
+    if (!amount || amount <= 0) {
+        if (tg) tg.showAlert('Укажите сумму');
+        return;
+    }
+    
+    if (!comment) {
+        if (tg) tg.showAlert('Выберите комментарий');
+        return;
+    }
+    
+    if (!sbpReceiptFile) {
+        if (tg) tg.showAlert('Загрузите чек об оплате');
+        return;
+    }
+    
+    showLoader();
+    
+    // Конвертируем файл в base64
+    const reader = new FileReader();
+    reader.onload = () => {
+        const base64 = reader.result.split(',')[1];
+        
+        const data = {
+            action: 'sbp_payment_with_receipt',
+            user_id: tg?.initDataUnsafe?.user?.id,
+            amount: amount,
+            bank: bank === 'tbank' ? 'Т-Банк' : 'ВТБ',
+            comment: comment,
+            receipt: base64,
+            receipt_filename: sbpReceiptFile.name
+        };
+        
+        if (tg) {
+            tg.sendData(JSON.stringify(data));
+        }
+        
+        setTimeout(() => {
+            hideLoader();
+            showSuccess('Заявка создана! Ожидайте проверки администратора');
+            setTimeout(() => {
+                if (tg) tg.close();
+            }, 2000);
+        }, 1000);
+    };
+    
+    reader.readAsDataURL(sbpReceiptFile);
+}
+
 // Вспомогательная функция для отправки данных боту
 function sendDataToBot(data) {
     if (tg) {
         tg.sendData(JSON.stringify(data));
+    }
+}
+
+
+// ═══════════════════════════════════════════════════════════
+// ЗАГРУЗКА ТОВАРОВ ИЗ API
+// ═══════════════════════════════════════════════════════════
+
+async function loadShopProducts() {
+    try {
+        const response = await fetch(`${API_URL}/api/products`);
+        const data = await response.json();
+        
+        if (data.products && data.products.length > 0) {
+            renderShopProducts(data.products, data.categories);
+        }
+    } catch (error) {
+        console.error('Ошибка загрузки товаров:', error);
+        // Если API недоступен, показываем заглушку
+        document.querySelector('.product-grid').innerHTML = `
+            <div style="grid-column: 1/-1; text-align: center; padding: 2rem; color: #888;">
+                <p>Товары временно недоступны</p>
+                <p style="font-size: 0.875rem;">Попробуйте открыть через бота</p>
+            </div>
+        `;
+    }
+}
+
+function renderShopProducts(products, categories) {
+    const shopContainer = document.querySelector('#shopPage .product-grid');
+    if (!shopContainer) return;
+    
+    shopContainer.innerHTML = '';
+    
+    // Группируем товары по категориям
+    categories.forEach(category => {
+        const categoryProducts = products.filter(p => p.category_id === category.id);
+        
+        if (categoryProducts.length === 0) return;
+        
+        // Заголовок категории
+        const categoryTitle = document.createElement('div');
+        categoryTitle.className = 'category-title';
+        categoryTitle.style.cssText = `
+            grid-column: 1/-1;
+            font-size: 1.25rem;
+            font-weight: 600;
+            margin-top: 1rem;
+            margin-bottom: 0.5rem;
+            color: var(--text-color);
+        `;
+        categoryTitle.textContent = `${category.flag} ${category.name}`;
+        shopContainer.appendChild(categoryTitle);
+        
+        // Товары категории
+        categoryProducts.forEach(product => {
+            const card = createProductCard(product);
+            shopContainer.appendChild(card);
+        });
+    });
+}
+
+function createProductCard(product) {
+    const card = document.createElement('div');
+    card.className = 'product-card';
+    card.style.cssText = `
+        background: rgba(255,255,255,0.03);
+        border: 1px solid rgba(255,255,255,0.1);
+        border-radius: 12px;
+        padding: 1rem;
+        cursor: pointer;
+        transition: all 0.3s ease;
+    `;
+    
+    const stockBadge = product.in_stock 
+        ? `<span style="color: #4CAF50;">✓ В наличии: ${product.stock}</span>`
+        : `<span style="color: #f44336;">✗ Нет в наличии</span>`;
+    
+    card.innerHTML = `
+        <div style="display: flex; justify-content: space-between; align-items: start; margin-bottom: 0.5rem;">
+            <div>
+                <div style="font-size: 1.5rem; margin-bottom: 0.25rem;">${product.flag}</div>
+                <div style="font-weight: 600; font-size: 1rem;">${product.name}</div>
+            </div>
+            <div style="font-size: 1.25rem; font-weight: 700; color: #4CAF50;">
+                ${product.price}₽
+            </div>
+        </div>
+        <div style="font-size: 0.875rem; color: #888; margin-bottom: 0.75rem;">
+            ${product.description || product.guarantee}
+        </div>
+        <div style="font-size: 0.875rem;">
+            ${stockBadge}
+        </div>
+    `;
+    
+    if (product.in_stock) {
+        card.addEventListener('click', () => openProductModal(product));
+        card.addEventListener('mouseenter', () => {
+            card.style.borderColor = 'rgba(76, 175, 80, 0.5)';
+            card.style.transform = 'translateY(-2px)';
+        });
+        card.addEventListener('mouseleave', () => {
+            card.style.borderColor = 'rgba(255,255,255,0.1)';
+            card.style.transform = 'translateY(0)';
+        });
+    } else {
+        card.style.opacity = '0.6';
+        card.style.cursor = 'not-allowed';
+    }
+    
+    return card;
+}
+
+function openProductModal(product) {
+    // Создаём модальное окно для товара
+    const modal = document.createElement('div');
+    modal.className = 'modal active';
+    modal.style.cssText = `
+        position: fixed;
+        top: 0;
+        left: 0;
+        right: 0;
+        bottom: 0;
+        background: rgba(0,0,0,0.9);
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        z-index: 1000;
+        padding: 1rem;
+    `;
+    
+    modal.innerHTML = `
+        <div style="background: linear-gradient(135deg, rgba(30,30,40,0.98), rgba(20,20,30,0.98));
+                    border: 1px solid rgba(76, 175, 80, 0.3);
+                    border-radius: 20px;
+                    padding: 2rem;
+                    max-width: 500px;
+                    width: 100%;">
+            <div style="text-align: center; margin-bottom: 1.5rem;">
+                <div style="font-size: 3rem; margin-bottom: 0.5rem;">${product.flag}</div>
+                <h2 style="margin: 0 0 0.5rem 0;">${product.name}</h2>
+                <p style="color: #888; font-size: 0.875rem;">${product.description || product.guarantee}</p>
+            </div>
+            
+            <div style="background: rgba(76, 175, 80, 0.1);
+                        border: 1px solid rgba(76, 175, 80, 0.3);
+                        border-radius: 12px;
+                        padding: 1rem;
+                        text-align: center;
+                        margin-bottom: 1.5rem;">
+                <div style="font-size: 2rem; font-weight: 700; color: #4CAF50;">
+                    ${product.price}₽
+                </div>
+                <div style="font-size: 0.875rem; color: #888; margin-top: 0.25rem;">
+                    В наличии: ${product.stock} шт.
+                </div>
+            </div>
+            
+            <div style="display: flex; gap: 0.75rem;">
+                <button onclick="buyProduct(${product.id}, ${product.price})" 
+                        style="flex: 1;
+                               background: linear-gradient(135deg, #4CAF50, #45a049);
+                               color: white;
+                               border: none;
+                               padding: 1rem;
+                               border-radius: 12px;
+                               font-size: 1rem;
+                               font-weight: 600;
+                               cursor: pointer;">
+                    Купить
+                </button>
+                <button onclick="this.closest('.modal').remove()"
+                        style="flex: 1;
+                               background: rgba(255,255,255,0.1);
+                               color: white;
+                               border: 1px solid rgba(255,255,255,0.2);
+                               padding: 1rem;
+                               border-radius: 12px;
+                               font-size: 1rem;
+                               font-weight: 600;
+                               cursor: pointer;">
+                    Закрыть
+                </button>
+            </div>
+        </div>
+    `;
+    
+    document.body.appendChild(modal);
+    
+    // Закрытие по клику вне модалки
+    modal.addEventListener('click', (e) => {
+        if (e.target === modal) {
+            modal.remove();
+        }
+    });
+}
+
+function buyProduct(productId, price) {
+    if (tg && tg.initDataUnsafe.user) {
+        const userId = tg.initDataUnsafe.user.id;
+        
+        // Отправляем запрос на покупку боту
+        const purchaseData = {
+            action: 'buy_product',
+            product_id: productId,
+            user_id: userId
+        };
+        
+        tg.sendData(JSON.stringify(purchaseData));
+        
+        // Закрываем модалку
+        document.querySelector('.modal')?.remove();
+        
+        // Показываем уведомление
+        if (tg.showAlert) {
+            tg.showAlert('Заявка создана! Проверьте бота');
+        }
+        
+        // Закрываем WebApp через 1 секунду
+        setTimeout(() => {
+            tg.close();
+        }, 1000);
     }
 }

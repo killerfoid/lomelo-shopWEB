@@ -4,7 +4,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>lomeloShop</title>
-    <link rel="stylesheet" href="style.css">
+    <link rel="stylesheet" href="style.css?v=2.0">
     <script src="https://telegram.org/js/telegram-web-app.js"></script>
 </head>
 <body>
@@ -47,7 +47,7 @@
 
             <div class="info-box">
                 <p>💬 <strong>Нашли ошибку или возникли вопросы?</strong><br>
-                <a href="#" onclick="navigateTo('support'); return false;">Сообщите нам!</a></p>
+                <a href="#" onclick="openTelegramLink('https://t.me/iCloudVbiver'); return false;">Сообщите нам!</a></p>
             </div>
         </div>
     </div>
@@ -168,65 +168,147 @@
     </div>
 
     <!-- Страница пополнения баланса -->
+    <!-- Страница выбора способа пополнения -->
     <div id="topupPage" class="page">
         <div class="page-header">
             <button class="back-btn" onclick="navigateTo('profile')">← Назад</button>
             <h2>Пополнение баланса</h2>
         </div>
         <div class="container">
+            <div class="payment-methods" id="topupMethodsList">
+                <h3>Выберите способ пополнения</h3>
+                
+                <!-- Загружаются динамически из настроек бота -->
+            </div>
+        </div>
+    </div>
+
+    <!-- Страница пополнения Stars -->
+    <div id="topupStarsPage" class="page">
+        <div class="page-header">
+            <button class="back-btn" onclick="navigateTo('topup')">← Назад</button>
+            <h2>Telegram Stars</h2>
+        </div>
+        <div class="container">
             <div class="form-card">
                 <div class="form-group">
                     <label>Сумма пополнения (₽)</label>
-                    <input type="number" id="topupAmount" class="form-input" placeholder="Введите сумму" min="1" max="100000">
+                    <input type="number" id="topupAmountStars" class="form-input" placeholder="Введите сумму" min="1" max="100000">
                 </div>
 
                 <div class="quick-amounts">
-                    <button class="amount-chip" onclick="setTopupAmount(100)">100₽</button>
-                    <button class="amount-chip" onclick="setTopupAmount(500)">500₽</button>
-                    <button class="amount-chip" onclick="setTopupAmount(1000)">1000₽</button>
-                    <button class="amount-chip" onclick="setTopupAmount(5000)">5000₽</button>
+                    <button class="amount-chip" onclick="setTopupAmount('stars', 100)">100₽</button>
+                    <button class="amount-chip" onclick="setTopupAmount('stars', 500)">500₽</button>
+                    <button class="amount-chip" onclick="setTopupAmount('stars', 1000)">1000₽</button>
+                    <button class="amount-chip" onclick="setTopupAmount('stars', 5000)">5000₽</button>
                 </div>
             </div>
 
-            <div class="payment-methods">
-                <h3>Способ оплаты</h3>
-                
-                <div class="payment-option" data-method="stars" onclick="selectTopupMethod('stars')">
-                    <div class="payment-content">
-                        <div class="payment-icon">⭐</div>
-                        <div>
-                            <div class="payment-name">Telegram Stars</div>
-                            <div class="payment-hint">Быстрая оплата</div>
-                        </div>
-                    </div>
-                    <div class="payment-radio"></div>
+            <button class="btn-primary btn-large" onclick="processStarsTopup()">
+                Создать заявку Stars
+            </button>
+        </div>
+    </div>
+
+    <!-- Страница пополнения USDT -->
+    <div id="topupUsdtPage" class="page">
+        <div class="page-header">
+            <button class="back-btn" onclick="navigateTo('topup')">← Назад</button>
+            <h2>USDT пополнение</h2>
+        </div>
+        <div class="container">
+            <div class="form-card">
+                <div class="form-group">
+                    <label>Сумма пополнения (₽)</label>
+                    <input type="number" id="topupAmountUsdt" class="form-input" placeholder="Введите сумму" min="1" max="100000">
                 </div>
 
-                <div class="payment-option" data-method="send" onclick="selectTopupMethod('send')">
-                    <div class="payment-content">
-                        <div class="payment-icon">💸</div>
-                        <div>
-                            <div class="payment-name">@send (CryptoBot)</div>
-                            <div class="payment-hint">USDT переводом</div>
-                        </div>
-                    </div>
-                    <div class="payment-radio"></div>
-                </div>
-
-                <div class="payment-option" data-method="card" onclick="selectTopupMethod('card')">
-                    <div class="payment-content">
-                        <div class="payment-icon">💳</div>
-                        <div>
-                            <div class="payment-name">СБП (Т-Банк / ВТБ)</div>
-                            <div class="payment-hint">По номеру телефона</div>
-                        </div>
-                    </div>
-                    <div class="payment-radio"></div>
+                <div class="quick-amounts">
+                    <button class="amount-chip" onclick="setTopupAmount('usdt', 100)">100₽</button>
+                    <button class="amount-chip" onclick="setTopupAmount('usdt', 500)">500₽</button>
+                    <button class="amount-chip" onclick="setTopupAmount('usdt', 1000)">1000₽</button>
+                    <button class="amount-chip" onclick="setTopupAmount('usdt', 5000)">5000₽</button>
                 </div>
             </div>
 
-            <button class="btn-primary btn-large" id="topupBtn" disabled onclick="processTopup()">
-                Выберите способ оплаты
+            <button class="btn-primary btn-large" onclick="processUsdtTopup()">
+                Создать заявку USDT
+            </button>
+        </div>
+    </div>
+
+    <!-- Страница пополнения СБП -->
+    <div id="topupSbpPage" class="page">
+        <div class="page-header">
+            <button class="back-btn" onclick="navigateTo('topup')">← Назад</button>
+            <h2>Пополнение через СБП</h2>
+        </div>
+        <div class="container">
+            <div class="form-card">
+                <div class="form-group">
+                    <label>Сумма пополнения (₽)</label>
+                    <input type="number" id="topupAmountSbp" class="form-input" placeholder="Введите сумму" min="1" max="100000">
+                </div>
+
+                <div class="quick-amounts">
+                    <button class="amount-chip" onclick="setTopupAmount('sbp', 100)">100₽</button>
+                    <button class="amount-chip" onclick="setTopupAmount('sbp', 500)">500₽</button>
+                    <button class="amount-chip" onclick="setTopupAmount('sbp', 1000)">1000₽</button>
+                    <button class="amount-chip" onclick="setTopupAmount('sbp', 5000)">5000₽</button>
+                </div>
+            </div>
+
+            <div class="form-card">
+                <div class="form-group">
+                    <label>Выберите банк</label>
+                    <div class="bank-select">
+                        <label class="bank-option">
+                            <input type="radio" name="sbpBank" value="tbank" checked>
+                            <div class="bank-card">
+                                <div class="bank-icon">🟡</div>
+                                <div class="bank-name">Т-Банк</div>
+                            </div>
+                        </label>
+                        <label class="bank-option">
+                            <input type="radio" name="sbpBank" value="vtb">
+                            <div class="bank-card">
+                                <div class="bank-icon">🔵</div>
+                                <div class="bank-name">ВТБ</div>
+                            </div>
+                        </label>
+                    </div>
+                </div>
+
+                <div class="form-group">
+                    <label>Комментарий к переводу</label>
+                    <select id="sbpCommentSelect" class="form-input">
+                        <option value="">Выберите комментарий...</option>
+                        <option value="за товар">за товар</option>
+                        <option value="подарок">подарок</option>
+                        <option value="спасибо">спасибо</option>
+                        <option value="вернул долг">вернул долг</option>
+                        <option value="на пиво">на пиво</option>
+                    </select>
+                </div>
+
+                <div class="form-group">
+                    <label>Загрузите чек об оплате</label>
+                    <input type="file" id="sbpReceipt" class="form-input" accept="image/*,application/pdf" onchange="handleReceiptUpload(event)">
+                    <div id="receiptPreview" style="display: none; margin-top: 0.5rem;">
+                        <img id="receiptImg" style="max-width: 100%; border-radius: 8px;" />
+                        <p id="receiptFileName" style="color: #4CAF50; font-size: 0.875rem;"></p>
+                    </div>
+                </div>
+            </div>
+
+            <div class="info-box" style="background: rgba(255, 193, 7, 0.1); border-left: 3px solid #FFC107; padding: 1rem; margin-bottom: 1rem;">
+                <p style="margin: 0; font-size: 0.875rem; color: #FFC107;">
+                    <strong>Важно:</strong> Переведите указанную сумму на номер <strong>+79534326584</strong> с выбранным комментарием, затем загрузите чек.
+                </p>
+            </div>
+
+            <button class="btn-primary btn-large" onclick="processSbpTopup()" id="sbpSubmitBtn" disabled>
+                Создать заявку СБП
             </button>
         </div>
     </div>
@@ -405,8 +487,8 @@
                     <div class="payment-content">
                         <div class="payment-icon">💸</div>
                         <div>
-                            <div class="payment-name">@send (CryptoBot)</div>
-                            <div class="payment-hint">USDT переводом</div>
+                            <div class="payment-name">USDT</div>
+                            <div class="payment-hint">Криптовалюта</div>
                         </div>
                     </div>
                     <div class="payment-radio"></div>
@@ -416,8 +498,8 @@
                     <div class="payment-content">
                         <div class="payment-icon">💳</div>
                         <div>
-                            <div class="payment-name">СБП (Т-Банк / ВТБ)</div>
-                            <div class="payment-hint">По номеру телефона</div>
+                            <div class="payment-name">СБП</div>
+                            <div class="payment-hint">Система быстрых платежей</div>
                         </div>
                     </div>
                     <div class="payment-radio"></div>
@@ -558,6 +640,6 @@
         <p>Обработка платежа...</p>
     </div>
 
-    <script src="script.js"></script>
+    <script src="script.js?v=2.0"></script>
 </body>
 </html>
