@@ -40,7 +40,7 @@ document.addEventListener('DOMContentLoaded', () => {
             navigateTo('payment');
         } else {
             loadProfileData();
-            loadShopProducts();  // Загружаем товары
+            // loadShopProducts();  // Отключено для статической версии
         }
     }
 });
@@ -548,8 +548,12 @@ function switchTab(tab) {
 }
 
 function submitTicket() {
+    console.log('submitTicket вызван'); // Отладка
+    
     const subject = document.getElementById('ticketSubject').value.trim();
     const message = document.getElementById('ticketMessage').value.trim();
+    
+    console.log('Subject:', subject, 'Message:', message); // Отладка
     
     if (!subject || !message) {
         if (tg) {
@@ -569,6 +573,7 @@ function submitTicket() {
         return;
     }
     
+    console.log('Показываем лоадер'); // Отладка
     showLoader('Создание обращения...');
     
     // Отправляем обращение боту
@@ -580,10 +585,14 @@ function submitTicket() {
     };
     
     if (tg) {
+        console.log('Отправляем данные в Telegram'); // Отладка
         tg.sendData(JSON.stringify(ticketData));
+    } else {
+        console.log('Telegram WebApp не доступен, используем эмуляцию'); // Отладка
     }
     
     setTimeout(() => {
+        console.log('Скрываем лоадер и показываем успех'); // Отладка
         hideLoader();
         document.getElementById('ticketSubject').value = '';
         document.getElementById('ticketMessage').value = '';
@@ -1031,23 +1040,9 @@ function sendDataToBot(data) {
 // ═══════════════════════════════════════════════════════════
 
 async function loadShopProducts() {
-    try {
-        const response = await fetch(`${API_URL}/api/products`);
-        const data = await response.json();
-        
-        if (data.products && data.products.length > 0) {
-            renderShopProducts(data.products, data.categories);
-        }
-    } catch (error) {
-        console.error('Ошибка загрузки товаров:', error);
-        // Если API недоступен, показываем заглушку
-        document.querySelector('.product-grid').innerHTML = `
-            <div style="grid-column: 1/-1; text-align: center; padding: 2rem; color: #888;">
-                <p>Товары временно недоступны</p>
-                <p style="font-size: 0.875rem;">Попробуйте открыть через бота</p>
-            </div>
-        `;
-    }
+    // Эта функция не используется для статического сайта
+    // Товары загружаются из Telegram WebApp параметров
+    console.log('loadShopProducts: функция отключена для статической версии');
 }
 
 function renderShopProducts(products, categories) {
