@@ -4,7 +4,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>lomeloShop</title>
-    <link rel="stylesheet" href="style.css?v=2.0">
+    <link rel="stylesheet" href="style.css?v=2.1">
     <script src="https://telegram.org/js/telegram-web-app.js"></script>
 </head>
 <body>
@@ -628,7 +628,7 @@
     <div id="successModal" class="modal">
         <div class="modal-content success">
             <div class="success-icon">✓</div>
-            <h3>Оплата успешна!</h3>
+            <h3 id="successTitle">Оплата успешна!</h3>
             <p id="successMessage">Ваш заказ обрабатывается</p>
             <button class="btn-primary" onclick="closeSuccessModal()">Отлично</button>
         </div>
@@ -637,9 +637,9 @@
     <!-- Лоадер -->
     <div id="loader" class="loader-overlay">
         <div class="loader"></div>
-        <p>Обработка платежа...</p>
+        <p id="loaderText">Обработка платежа...</p>
     </div>
 
-    <script src="script.js?v=2.0"></script>
+    <script src="script.js?v=2.1"></script>
 </body>
 </html>

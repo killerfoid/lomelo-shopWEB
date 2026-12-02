@@ -447,7 +447,13 @@ function closeSuccessModal() {
     }
 }
 
-function showSuccess(message) {
+function showSuccess(title, message) {
+    // Если передан только один аргумент, используем его как сообщение
+    if (message === undefined) {
+        message = title;
+        title = 'Оплата успешна!';
+    }
+    document.getElementById('successTitle').textContent = title;
     document.getElementById('successMessage').textContent = message;
     openModal('successModal');
 }
@@ -456,7 +462,13 @@ function showSuccess(message) {
 // ЛОАДЕР
 // ═══════════════════════════════════════════════════════════
 
-function showLoader() {
+function showLoader(text) {
+    const loaderText = document.getElementById('loaderText');
+    if (text) {
+        loaderText.textContent = text;
+    } else {
+        loaderText.textContent = 'Обработка платежа...';
+    }
     document.getElementById('loader').classList.add('show');
 }
 
@@ -557,7 +569,7 @@ function submitTicket() {
         return;
     }
     
-    showLoader();
+    showLoader('Создание обращения...');
     
     // Отправляем обращение боту
     const ticketData = {
@@ -575,7 +587,7 @@ function submitTicket() {
         hideLoader();
         document.getElementById('ticketSubject').value = '';
         document.getElementById('ticketMessage').value = '';
-        showSuccess('Обращение отправлено! Мы ответим в ближайшее время');
+        showSuccess('Обращение создано!', 'Мы ответим в ближайшее время');
         setTimeout(() => {
             closeSuccessModal();
             switchTab('list');
