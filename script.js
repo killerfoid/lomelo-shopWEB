@@ -14,7 +14,12 @@ const API_URL = 'http://45.194.66.141:8888';
 
 // Инициализация при загрузке
 document.addEventListener('DOMContentLoaded', () => {
+    console.log('=== WebApp Starting ===');
+    console.log('Telegram WebApp:', window.Telegram?.WebApp);
+    console.log('TG available:', !!tg);
+    
     if (tg) {
+        console.log('TG initialized successfully');
         tg.ready();
         tg.expand();
         tg.enableClosingConfirmation();
@@ -49,6 +54,8 @@ document.addEventListener('DOMContentLoaded', () => {
 // ═══════════════════════════════════════════════════════════
 
 function navigateTo(page) {
+    console.log('navigateTo called:', page);
+    
     // Скрываем все страницы
     document.querySelectorAll('.page').forEach(p => p.classList.remove('active'));
     
