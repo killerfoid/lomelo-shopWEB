@@ -10,8 +10,7 @@ let sbpData = {};
 let uploadedFile = null;
 
 // URL API сервера
-const API_URL = 'https://ваш-домен.com';  // Замените на URL вашего VPS
-// Для локальной разработки: const API_URL = 'http://localhost:8080';
+const API_URL = 'http://45.194.66.141:8888';
 
 // Инициализация при загрузке
 document.addEventListener('DOMContentLoaded', () => {
@@ -693,10 +692,7 @@ function sendTicketReply() {
 // ═══════════════════════════════════════════════════════════
 
 let selectedTopupMethod = null;
-
-function setTopupAmount(amount) {
-    document.getElementById('topupAmount').value = amount;
-}
+let sbpReceiptFile = null;
 
 function selectTopupMethod(method) {
     selectedTopupMethod = method;
@@ -974,55 +970,6 @@ function processSbpTopup() {
     
     reader.readAsDataURL(sbpReceiptFile);
 }
-    const comment = document.getElementById('sbpCommentSelect').value;
-    
-    if (!amount || amount <= 0) {
-        if (tg) tg.showAlert('Укажите сумму');
-        return;
-    }
-    
-    if (!comment) {
-        if (tg) tg.showAlert('Выберите комментарий');
-        return;
-    }
-    
-    if (!sbpReceiptFile) {
-        if (tg) tg.showAlert('Загрузите чек об оплате');
-        return;
-    }
-    
-    showLoader();
-    
-    // Конвертируем файл в base64
-    const reader = new FileReader();
-    reader.onload = () => {
-        const base64 = reader.result.split(',')[1];
-        
-        const data = {
-            action: 'sbp_payment_with_receipt',
-            user_id: tg?.initDataUnsafe?.user?.id,
-            amount: amount,
-            bank: bank === 'tbank' ? 'Т-Банк' : 'ВТБ',
-            comment: comment,
-            receipt: base64,
-            receipt_filename: sbpReceiptFile.name
-        };
-        
-        if (tg) {
-            tg.sendData(JSON.stringify(data));
-        }
-        
-        setTimeout(() => {
-            hideLoader();
-            showSuccess('Заявка создана! Ожидайте проверки администратора');
-            setTimeout(() => {
-                if (tg) tg.close();
-            }, 2000);
-        }, 1000);
-    };
-    
-    reader.readAsDataURL(sbpReceiptFile);
-}
 
 // ═══════════════════════════════════════════════════════════
 // ЗАГРУЗКА ТОВАРОВ ИЗ API
@@ -1227,8 +1174,7 @@ function buyProduct(productId, price) {
         // Закрываем модалку
         document.querySelector('.modal')?.remove();
         
-        // Показываем уведомление
-        showSuccess('Для покупки', 'Вернитесь в бота и выберите этот товар из каталога');
+        showSuccess('✅ Товар добавлен в корзину!', '');
         
         setTimeout(() => {
             closeSuccessModal();
